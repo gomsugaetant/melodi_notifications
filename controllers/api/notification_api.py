@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 from core.routing import Request, Response
 from core.routing.decorator import require_permission
@@ -21,22 +22,45 @@ class NotificationAPIController:
     def _resolve_user_id(request: Request) -> str | None:
         user = getattr(request, "user", None)
         if user is not None:
-            uid = getattr(user, "id", None) if not isinstance(user, dict) else user.get("id")
+            uid = (
+                (getattr(user, "user_id", None) or getattr(user, "id", None))
+                if not isinstance(user, dict)
+                else (user.get("user_id") or user.get("id"))
+            )
             if uid:
                 return str(uid)
+
+        payload_raw = None
         if hasattr(request, "get_session"):
             uid = request.get_session("user_id")
             if uid:
                 return str(uid)
-            payload = request.get_session("user_payload")
-            if isinstance(payload, dict) and payload.get("id"):
-                return str(payload["id"])
+            payload_raw = request.get_session("user_payload")
+
+        if not payload_raw:
+            data_ctx = getattr(request, "data_context", None) or {}
+            if isinstance(data_ctx, dict):
+                payload_raw = data_ctx.get("user_payload")
+
+        if isinstance(payload_raw, str):
+            try:
+                payload_raw = json.loads(payload_raw)
+            except Exception:
+                payload_raw = None
+
+        if isinstance(payload_raw, dict):
+            uid = payload_raw.get("user_id") or payload_raw.get("id")
+            if uid:
+                return str(uid)
+
         return None
 
     @staticmethod
     async def _read_json_body(request: Request) -> dict[str, Any]:
         if hasattr(request, "get_json"):
-            data = await request.get_json()
+            data = request.get_json()
+            if hasattr(data, "__await__"):
+                data = await data
             return data if isinstance(data, dict) else {}
         data = getattr(request, "json", None)
         return data if isinstance(data, dict) else {}
@@ -62,6 +86,7 @@ class NotificationAPIController:
         status = query.get("status", "all")
         category = query.get("category") or None
         severity = query.get("severity") or None
+        source_module = query.get("source_module") or None
         q = query.get("q") or None
         try:
             limit = int(query.get("limit", NotificationConfig.DEFAULT_LIMIT))
@@ -78,6 +103,7 @@ class NotificationAPIController:
             status=status,
             category=category,
             severity=severity,
+            source_module=source_module,
             query_text=q,
             limit=limit,
             offset=offset,

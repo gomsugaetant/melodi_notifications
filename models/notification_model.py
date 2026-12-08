@@ -33,7 +33,11 @@ class NotificationModel(BaseModel):
     id = Column(String(64), primary_key=True, default=lambda: uuid.uuid4().hex)
     # Identifiant logique vers base.user (VirtualFK, aucune FOREIGN KEY SQL physique)
     user_id = Column(String(128), nullable=False, index=True)
-    source_module = Column(String(100), nullable=False, default="system", index=True)
+    source_module = Column(String(100), nullable=False, default="melodi_notifications", index=True)
+    source_entity_type = Column(String(64), nullable=True)
+    source_entity_id = Column(String(80), nullable=True)
+    source_reference = Column(String(120), nullable=True)
+    source_url = Column(String(255), nullable=True)
     category = Column(String(80), nullable=False, default=NotificationConfig.DEFAULT_CATEGORY, index=True)
     severity = Column(String(20), nullable=False, default=NotificationConfig.DEFAULT_SEVERITY)
 
@@ -59,6 +63,10 @@ class NotificationModel(BaseModel):
             "id": self.id,
             "user_id": self.user_id,
             "source_module": self.source_module,
+            "source_entity_type": self.source_entity_type,
+            "source_entity_id": self.source_entity_id,
+            "source_reference": self.source_reference,
+            "source_url": self.source_url,
             "category": self.category,
             "severity": self.severity,
             "title": self.title,

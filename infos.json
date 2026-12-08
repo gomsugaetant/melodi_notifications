@@ -1,10 +1,11 @@
 {
   "name": "melodi_notifications",
   "title": "MELODI Notifications",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Centre de notifications unifié In-App avec cloche temps réel et gestion des alertes inter-modules.",
   "author": "BYT3LAB",
-  "category": "productivity",
+  "category": "base_module",
+  "standalone": true,
   "icon": "notifications",
   "depends": [
     "base"

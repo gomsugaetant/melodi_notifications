@@ -37,7 +37,11 @@ class NotificationService:
 
         clean_payload = {
             "user_id": str(user_id),
-            "source_module": str(payload.get("source_module") or "system").strip(),
+            "source_module": str(payload.get("source_module") or "melodi_notifications").strip(),
+            "source_entity_type": payload.get("source_entity_type"),
+            "source_entity_id": payload.get("source_entity_id"),
+            "source_reference": payload.get("source_reference"),
+            "source_url": payload.get("source_url"),
             "category": str(payload.get("category") or NotificationConfig.DEFAULT_CATEGORY).strip(),
             "severity": self._normalize_severity(payload.get("severity")),
             "title": title,
@@ -96,6 +100,7 @@ class NotificationService:
         status: str = "all",
         category: str | None = None,
         severity: str | None = None,
+        source_module: str | None = None,
         query_text: str | None = None,
         limit: int = NotificationConfig.DEFAULT_LIMIT,
         offset: int = 0,
@@ -105,6 +110,7 @@ class NotificationService:
             status=status,
             category=category,
             severity=severity,
+            source_module=source_module,
             query_text=query_text,
             limit=limit,
             offset=offset,

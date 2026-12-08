@@ -42,6 +42,7 @@ class MelodiNotificationsModule(ApplicationModule):
             router.add_route("/<notif_id>", NotificationAPIController.delete_notification, methods=["DELETE"])
 
         # Route Web SPA
+        self.admin_router.add_route("", NotificationWebController.index, methods=["GET"])
         self.admin_router.add_route("/", NotificationWebController.index, methods=["GET"])
 
         # Action hooks exposés aux autres modules (découplage strict)

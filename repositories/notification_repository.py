@@ -50,7 +50,11 @@ class NotificationRepository(Repository):
             notif = NotificationModel(
                 id=data.get("id") or uuid.uuid4().hex,
                 user_id=user_id,
-                source_module=str(data.get("source_module") or "system"),
+                source_module=str(data.get("source_module") or "melodi_notifications"),
+                source_entity_type=data.get("source_entity_type"),
+                source_entity_id=data.get("source_entity_id"),
+                source_reference=data.get("source_reference"),
+                source_url=data.get("source_url"),
                 category=str(data.get("category") or NotificationConfig.DEFAULT_CATEGORY),
                 severity=str(data.get("severity") or NotificationConfig.DEFAULT_SEVERITY),
                 title=str(data["title"]),
@@ -91,6 +95,7 @@ class NotificationRepository(Repository):
         status: str = "all",
         category: str | None = None,
         severity: str | None = None,
+        source_module: str | None = None,
         query_text: str | None = None,
         limit: int = NotificationConfig.DEFAULT_LIMIT,
         offset: int = 0,
@@ -119,6 +124,8 @@ class NotificationRepository(Repository):
             conditions.append(NotificationModel.category == str(category))
         if severity and severity in NotificationConfig.SEVERITIES:
             conditions.append(NotificationModel.severity == str(severity))
+        if source_module:
+            conditions.append(NotificationModel.source_module == str(source_module).strip())
         if query_text:
             pattern = f"%{query_text.strip()}%"
             conditions.append(
