@@ -22,11 +22,31 @@ class MelodiNotificationsModule(ApplicationModule):
 
     async def run_dev_migrations(self):
         from modules.melodi_notifications.models import NotificationModel
+        from modules.melodi_notifications.config import NotificationTables
+        if getattr(self.app, "db", None) is not None and self.app.db.is_postgresql():
+            from core.db.partitioning import ensure_partitioned_table_pg
+            from modules.melodi_notifications.migrations import (
+                __name__ as _mig_pkg,
+            )  # noqa: F401
+            import importlib
+            mig_mod = importlib.import_module(
+                "modules.melodi_notifications.migrations.001_partition_notifications"
+            )
+            async with self.app.db.get_session() as session:
+                await ensure_partitioned_table_pg(
+                    session,
+                    NotificationTables.NOTIFICATIONS,
+                    mig_mod.NOTIFICATIONS_PG_DDL,
+                    index_sqls=mig_mod.NOTIFICATIONS_PG_INDEXES,
+                )
+                await session.commit()
         await self.app.db.create_all([NotificationModel])
 
     async def load(self):
         self.permissions = self._get_permissions()
         self.notification_service = NotificationService(self)
+        from modules.melodi_notifications.tasks import register_notification_tasks
+        register_notification_tasks(self)
 
         if getattr(getattr(self.app, "server", None), "app", None) and self.app.server.app.debug:
             await self.run_dev_migrations()
@@ -56,6 +76,22 @@ class MelodiNotificationsModule(ApplicationModule):
         # Widgets & Navigation
         self.add_widgets()
         self.add_navigation()
+
+        # Déclaration dans PartitionManager (mensuel, rétention 12 mois en detach)
+        from modules.melodi_notifications.config import NotificationTables
+        try:
+            self.register_partitioned_table(
+                table_name=NotificationTables.NOTIFICATIONS,
+                column="created_at",
+                interval="monthly",
+                precreate=3,
+                create_default=True,
+                retention_periods=12,
+                retention_action="detach",
+                description="Notifications In-App persistées",
+            )
+        except Exception:
+            pass
 
     async def _register_base_integrations(self):
         """Enregistre le nettoyage transactionnel des notifications lors de la suppression d'un utilisateur."""

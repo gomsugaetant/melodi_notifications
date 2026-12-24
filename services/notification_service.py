@@ -65,17 +65,39 @@ class NotificationService:
 
         return {"success": True, "notification": notif_dict, "unread_count": unread_count}
 
+    BULK_TASK_THRESHOLD = 50
+
     async def notify_many(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Crée une notification pour plusieurs utilisateurs."""
+        """Crée une notification pour plusieurs utilisateurs (délègue au TaskManager au-delà du seuil)."""
         user_ids = payload.get("user_ids") or []
         if not isinstance(user_ids, (list, tuple, set)) or not user_ids:
             return {"success": False, "error": "Champ 'user_ids' (liste non vide) requis"}
 
+        user_id_list = [str(uid) for uid in user_ids]
+        from_task = bool(payload.get("_from_task", False))
+        force_async = bool(payload.get("async_task", False))
+        app = getattr(self.module, "app", None)
+        tm = getattr(app, "task_manager", None) if app is not None else None
+
+        if not from_task and (force_async or len(user_id_list) > self.BULK_TASK_THRESHOLD) and tm is not None and hasattr(tm, "dispatch"):
+            task_payload = dict(payload)
+            task_payload["user_ids"] = user_id_list
+            task_payload.pop("async_task", None)
+            task_id = await tm.dispatch("melodi_notifications.notify_many", payload=task_payload)
+            return {
+                "success": True,
+                "queued": True,
+                "task_id": task_id,
+                "target_count": len(user_id_list),
+            }
+
         created = []
         errors = []
-        for uid in user_ids:
+        for uid in user_id_list:
             single = dict(payload)
             single.pop("user_ids", None)
+            single.pop("_from_task", None)
+            single.pop("async_task", None)
             single["user_id"] = uid
             res = await self.notify(single)
             if res.get("success"):
@@ -85,6 +107,7 @@ class NotificationService:
 
         return {
             "success": len(created) > 0 and len(errors) == 0,
+            "queued": False,
             "created_count": len(created),
             "notifications": created,
             "errors": errors,
