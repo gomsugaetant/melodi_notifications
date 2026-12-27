@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
-from core.module import ApplicationModule, Permission
+from core.module import ApplicationModule, Perm
 from modules.melodi_notifications.controllers.api import NotificationAPIController
 from modules.melodi_notifications.controllers.web import NotificationWebController
 from modules.melodi_notifications.services import NotificationService
@@ -14,11 +14,10 @@ class MelodiNotificationsModule(ApplicationModule):
         super().__init__(name="melodi_notifications", router_name="melodi_notifications")
         self.notification_service: NotificationService | None = None
 
-    def _get_permissions(self):
-        return [
-            Permission(self, "notifications:read", description="Consulter et gérer ses notifications"),
-            Permission(self, "notifications:write", description="Envoyer des notifications via API ou modules"),
-        ]
+    permissions = [
+        Perm("notifications:read", description="Consulter et gérer ses notifications"),
+        Perm("notifications:write", description="Envoyer des notifications via API ou modules"),
+    ]
 
     async def run_dev_migrations(self):
         from modules.melodi_notifications.models import NotificationModel
@@ -43,7 +42,6 @@ class MelodiNotificationsModule(ApplicationModule):
         await self.app.db.create_all([NotificationModel])
 
     async def load(self):
-        self.permissions = self._get_permissions()
         self.notification_service = NotificationService(self)
         from modules.melodi_notifications.tasks import register_notification_tasks
         register_notification_tasks(self)
